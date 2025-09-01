@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>omk-sns</title>
+    <style>
+        /* 起動判定が終わるまで非表示にしてチラつきを防ぐ */
+        html, body { height: 100%; }
+        body { display: none; margin: 0; font-family: system-ui, sans-serif; }
+        #gate { display: grid; place-items: center; height: 100%; }
+    </style>
+</head>
+<body>
+<div id="gate">Checking access…</div>
+<div id="root"></div>
+
+<script type="module">
+    async function boot() {
+        try {
+            // 開発中のテスト: 必要なら '?_ip=58.3.86.62' などを付けてもOK（本番は不要）
+            const res = await fetch('/api/health', { credentials: 'include' });
+
+            if (res.status === 403) {
+                // ブロック: 専用ページへ
+                location.replace('/403.html');
+                return;
+            }
+            // それ以外（200/5xxなど）は、とりあえず起動（5xxならアプリ側で表示）
+            const { default: start } = await import('/src/main.jsx');
+            // 起動したら gate を消し、body を表示
+            document.getElementById('gate')?.remove();
+            document.body.style.display = 'block';
+            start(); // main.jsx 側で render を関数にして呼ぶ
+        } catch (e) {
+            // 失敗時のポリシー: fail-open（通す）。fail-closeにしたければ403.htmlへ飛ばす
+            const { default: start } = await import('/src/main.jsx');
+            document.getElementById('gate')?.remove();
+            document.body.style.display = 'block';
+            start();
+        }
+    }
+    boot();
+</script>
+</body>
+</html>

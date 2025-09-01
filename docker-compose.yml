@@ -1,0 +1,66 @@
+version: "3.9"
+
+services:
+  db:
+    image: mariadb:11
+    container_name: dev-mariadb
+    env_file: ./.env
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASS}
+      MARIADB_DATABASE: ${DB_NAME}
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASS}
+    ports:
+      - "3306:3306"      # ← ローカル標準で公開
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: dev-phpmyadmin
+    env_file: ./.env
+    environment:
+      PMA_HOST: db
+      PMA_PORT: ${DB_PORT}
+      PMA_USER: ${DB_USER}
+      PMA_PASSWORD: ${DB_PASS}
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "8081:80"
+    depends_on:
+      - db
+
+  api:
+    image: node:22
+    container_name: dev-api
+    working_dir: /app
+    env_file: ./.env
+    command: sh -c "npm ci || npm i && node server.js"
+    volumes:
+      - ./server:/app
+    ports:
+      - "${API_PORT}:${API_PORT}"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: node:22
+    container_name: dev-web
+    working_dir: /app
+    env_file: ./.env
+    command: sh -c "npm ci || npm i && npm run dev -- --host --port ${WEB_PORT}"
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "${WEB_PORT}:${WEB_PORT}"
+    depends_on:
+      - api
+
+volumes:
+  db_data:
